@@ -1,0 +1,6 @@
+{
+  "name": "Jacobi Music TV",
+  "description": "Online musik-tv-station for jacobimusic.com med fire direkte kanaler, tv-guide, studiearkiv, lytterhitliste og YouTube-udsendelser.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

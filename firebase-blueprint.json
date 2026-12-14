@@ -1,0 +1,411 @@
+{
+  "entities": {
+    "ChartTrackDoc": {
+      "title": "ChartTrackDoc",
+      "description": "A song on the Jacobi Music TV weekly hitlist with weighted engagement score, ranking history, and streaming links.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Song title"
+        },
+        "artistName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Artist or band name"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "pattern": "^[a-z0-9\\-]+$",
+          "description": "URL-safe slug for sharing the track"
+        },
+        "genre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Music genre label"
+        },
+        "duration": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 10,
+          "pattern": "^[0-9]{1,2}:[0-5][0-9]$",
+          "description": "Formatted track duration (mm:ss)"
+        },
+        "coverUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional cover artwork URL (https:// or local /assets path)"
+        },
+        "previewUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional audio preview URL"
+        },
+        "spotifyUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional Spotify URL"
+        },
+        "youtubeUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional YouTube URL"
+        },
+        "appleMusicUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional Apple Music URL"
+        },
+        "soundcloudUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional SoundCloud URL"
+        },
+        "youtubeId": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Optional extracted 11-char YouTube video ID"
+        },
+        "spotifyTrackId": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional extracted Spotify track ID"
+        },
+        "currentWeekId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 8,
+          "pattern": "^[0-9]{4}-W[0-5][0-9]$",
+          "description": "ISO week identifier for current weekly counters (e.g. 2026-W50)"
+        },
+        "votesThisWeek": {
+          "type": "integer",
+          "description": "Verified votes cast during the current ISO week"
+        },
+        "weeklyPlays": {
+          "type": "integer",
+          "description": "In-app streaming preview plays during the current ISO week"
+        },
+        "weeklyOutboundClicks": {
+          "type": "integer",
+          "description": "Outbound clicks to Spotify/Apple Music/YouTube/SoundCloud this week"
+        },
+        "weeklyShares": {
+          "type": "integer",
+          "description": "Track link shares during the current ISO week"
+        },
+        "score": {
+          "type": "integer",
+          "description": "Weighted weekly chart score (votes*10 + plays*2 + outbound*3 + shares*5)"
+        },
+        "lastWeekRank": {
+          "type": "integer",
+          "description": "Final chart rank from last week (or null for new entries)"
+        },
+        "peakRank": {
+          "type": "integer",
+          "description": "Highest rank ever reached on the chart (or null)"
+        },
+        "weeksOnChart": {
+          "type": "integer",
+          "description": "Total weeks spent on the chart"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the track is actively listed on the public hitlist"
+        },
+        "isCommunitySubmission": {
+          "type": "boolean",
+          "description": "Whether the track was submitted by a listener/artist"
+        },
+        "audioProfile": {
+          "type": "string",
+          "enum": ["studio", "premiere", "electronic", "talk"],
+          "description": "Studio audio engine fallback profile"
+        },
+        "submittedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the verified user who created or initialized the chart record"
+        },
+        "submittedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Public display name of the submitter"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated"
+        }
+      },
+      "required": [
+        "title",
+        "artistName",
+        "slug",
+        "genre",
+        "duration",
+        "currentWeekId",
+        "votesThisWeek",
+        "weeklyPlays",
+        "weeklyOutboundClicks",
+        "weeklyShares",
+        "score",
+        "lastWeekRank",
+        "peakRank",
+        "weeksOnChart",
+        "isActive",
+        "isCommunitySubmission",
+        "audioProfile",
+        "submittedByUid",
+        "submittedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChartVoteDoc": {
+      "title": "ChartVoteDoc",
+      "description": "Weekly single-user anti-fraud vote record keyed by {weekId}_{trackId}_{userId}.",
+      "type": "object",
+      "properties": {
+        "trackId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced chart_tracks document ID"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the voting user"
+        },
+        "weekId": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 8,
+          "pattern": "^[0-9]{4}-W[0-5][0-9]$",
+          "description": "ISO week identifier (e.g. 2026-W50)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when vote was cast"
+        }
+      },
+      "required": ["trackId", "userId", "weekId", "createdAt"]
+    },
+    "BlogHostDoc": {
+      "title": "BlogHostDoc",
+      "description": "Editorial host profile used for publishing news and weekly chart recap articles.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Host display name (e.g. Lily Cobi)"
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Editorial title"
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Host portrait URL"
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Host biography"
+        },
+        "writingStyle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Editorial tone and voice guidelines"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the host is active"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "role",
+        "avatarUrl",
+        "bio",
+        "writingStyle",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NewsArticleDoc": {
+      "title": "NewsArticleDoc",
+      "description": "Published or draft editorial article authored by a Jacobi Music TV host with denormalized author metadata.",
+      "type": "object",
+      "properties": {
+        "hostId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Host profile ID"
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Denormalized host name"
+        },
+        "hostAvatarUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Denormalized host avatar URL"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "pattern": "^[a-z0-9\\-]+$",
+          "description": "URL slug (/news/:slug)"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Article headline"
+        },
+        "excerpt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "description": "Short editorial lead"
+        },
+        "contentMarkdown": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20000,
+          "description": "Full article body in Markdown"
+        },
+        "coverImageUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Cover artwork URL"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Editorial category (e.g. Hitliste, Studie-nyt, Artist Spotlight)"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"],
+          "description": "Editorial publication status"
+        },
+        "weekId": {
+          "type": "string",
+          "maxLength": 8,
+          "description": "Optional ISO week ID if auto-generated for a weekly chart recap"
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when published (or null if draft)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "hostId",
+        "hostName",
+        "hostAvatarUrl",
+        "slug",
+        "title",
+        "excerpt",
+        "contentMarkdown",
+        "coverImageUrl",
+        "category",
+        "status",
+        "publishedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminDoc": {
+      "title": "AdminDoc",
+      "description": "Trusted station administrator record keyed by user UID.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Admin role marker"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/chart_tracks/{trackId}": {
+      "schema": { "$ref": "#/entities/ChartTrackDoc" },
+      "description": "Weekly hitlist tracks with weighted engagement score, rank history, and streaming URLs."
+    },
+    "/chart_votes/{voteId}": {
+      "schema": { "$ref": "#/entities/ChartVoteDoc" },
+      "description": "Anti-fraud weekly vote records keyed by {weekId}_{trackId}_{userId}."
+    },
+    "/blog_hosts/{hostId}": {
+      "schema": { "$ref": "#/entities/BlogHostDoc" },
+      "description": "Editorial hosts authoring news and weekly chart recap articles."
+    },
+    "/news_articles/{articleId}": {
+      "schema": { "$ref": "#/entities/NewsArticleDoc" },
+      "description": "Host-authored news articles and weekly Monday chart recaps."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminDoc" },
+      "description": "Trusted station administrator allowlist."
+    }
+  }
+}

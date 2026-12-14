@@ -1,0 +1,478 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidWeekId(weekId) {
+      return weekId is string && weekId.size() == 8 && weekId.matches('^[0-9]{4}-W[0-5][0-9]$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 1 && slug.size() <= 140 && slug.matches('^[a-z0-9\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'jacobimusicdk@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptionalHttpsUrl(data, field) {
+      return !(field in data) || (
+        data[field] is string &&
+        data[field].size() <= 300 &&
+        (data[field] == '' || data[field].matches('^https://.*'))
+      );
+    }
+
+    function isValidOptionalAssetOrHttpsUrl(data, field) {
+      return !(field in data) || (
+        data[field] is string &&
+        data[field].size() <= 300 &&
+        (data[field] == '' || data[field].matches('^https://.*') || data[field].matches('^/[a-zA-Z0-9_\\-\\./]+$'))
+      );
+    }
+
+    function isValidOptionalShortId(data, field, maxLen) {
+      return !(field in data) || (
+        data[field] is string &&
+        data[field].size() <= maxLen &&
+        (data[field] == '' || data[field].matches('^[a-zA-Z0-9_\\-]+$'))
+      );
+    }
+
+    function isValidOptionalRank(val) {
+      return val == null || (val is int && val >= 1 && val <= 1000);
+    }
+
+    // ---------------------------------------------------------
+    // Entity Validation Blueprints (Synced with firebase-blueprint.json)
+    // ---------------------------------------------------------
+    function isValidChartTrack(data) {
+      return data.keys().hasAll([
+          'title',
+          'artistName',
+          'slug',
+          'genre',
+          'duration',
+          'currentWeekId',
+          'votesThisWeek',
+          'weeklyPlays',
+          'weeklyOutboundClicks',
+          'weeklyShares',
+          'score',
+          'lastWeekRank',
+          'peakRank',
+          'weeksOnChart',
+          'isActive',
+          'isCommunitySubmission',
+          'audioProfile',
+          'submittedByUid',
+          'submittedByName',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title',
+          'artistName',
+          'slug',
+          'genre',
+          'duration',
+          'coverUrl',
+          'previewUrl',
+          'spotifyUrl',
+          'youtubeUrl',
+          'appleMusicUrl',
+          'soundcloudUrl',
+          'youtubeId',
+          'spotifyTrackId',
+          'currentWeekId',
+          'votesThisWeek',
+          'weeklyPlays',
+          'weeklyOutboundClicks',
+          'weeklyShares',
+          'score',
+          'lastWeekRank',
+          'peakRank',
+          'weeksOnChart',
+          'isActive',
+          'isCommunitySubmission',
+          'audioProfile',
+          'submittedByUid',
+          'submittedByName',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.artistName is string && data.artistName.size() >= 1 && data.artistName.size() <= 100 &&
+        isValidSlug(data.slug) &&
+        data.genre is string && data.genre.size() >= 1 && data.genre.size() <= 40 &&
+        data.duration is string && data.duration.size() >= 3 && data.duration.size() <= 10 &&
+        data.duration.matches('^[0-9]{1,2}:[0-5][0-9]$') &&
+        isValidWeekId(data.currentWeekId) &&
+        data.votesThisWeek is int && data.votesThisWeek >= 0 && data.votesThisWeek <= 10000000 &&
+        data.weeklyPlays is int && data.weeklyPlays >= 0 && data.weeklyPlays <= 10000000 &&
+        data.weeklyOutboundClicks is int && data.weeklyOutboundClicks >= 0 && data.weeklyOutboundClicks <= 10000000 &&
+        data.weeklyShares is int && data.weeklyShares >= 0 && data.weeklyShares <= 10000000 &&
+        data.score is int && data.score >= 0 && data.score <= 100000000 &&
+        isValidOptionalRank(data.lastWeekRank) &&
+        isValidOptionalRank(data.peakRank) &&
+        data.weeksOnChart is int && data.weeksOnChart >= 0 && data.weeksOnChart <= 500 &&
+        data.isActive is bool &&
+        data.isCommunitySubmission is bool &&
+        data.audioProfile in ['studio', 'premiere', 'electronic', 'talk'] &&
+        data.submittedByUid is string && isValidId(data.submittedByUid) &&
+        data.submittedByName is string && data.submittedByName.size() >= 1 && data.submittedByName.size() <= 60 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        isValidOptionalAssetOrHttpsUrl(data, 'coverUrl') &&
+        isValidOptionalHttpsUrl(data, 'previewUrl') &&
+        isValidOptionalHttpsUrl(data, 'spotifyUrl') &&
+        isValidOptionalHttpsUrl(data, 'youtubeUrl') &&
+        isValidOptionalHttpsUrl(data, 'appleMusicUrl') &&
+        isValidOptionalHttpsUrl(data, 'soundcloudUrl') &&
+        isValidOptionalShortId(data, 'youtubeId', 20) &&
+        isValidOptionalShortId(data, 'spotifyTrackId', 40);
+    }
+
+    function isValidChartVote(data) {
+      return data.keys().hasAll(['trackId', 'userId', 'weekId', 'createdAt']) &&
+        data.keys().hasOnly(['trackId', 'userId', 'weekId', 'createdAt']) &&
+        data.trackId is string && isValidId(data.trackId) &&
+        data.userId is string && isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        isValidWeekId(data.weekId) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidBlogHost(data) {
+      return data.keys().hasAll([
+          'name',
+          'role',
+          'avatarUrl',
+          'bio',
+          'writingStyle',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name',
+          'role',
+          'avatarUrl',
+          'bio',
+          'writingStyle',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.role is string && data.role.size() >= 1 && data.role.size() <= 100 &&
+        isValidOptionalAssetOrHttpsUrl(data, 'avatarUrl') &&
+        data.bio is string && data.bio.size() >= 1 && data.bio.size() <= 1000 &&
+        data.writingStyle is string && data.writingStyle.size() >= 1 && data.writingStyle.size() <= 300 &&
+        data.isActive is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNewsArticle(data) {
+      return data.keys().hasAll([
+          'hostId',
+          'hostName',
+          'hostAvatarUrl',
+          'slug',
+          'title',
+          'excerpt',
+          'contentMarkdown',
+          'coverImageUrl',
+          'category',
+          'status',
+          'publishedAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'hostId',
+          'hostName',
+          'hostAvatarUrl',
+          'slug',
+          'title',
+          'excerpt',
+          'contentMarkdown',
+          'coverImageUrl',
+          'category',
+          'status',
+          'weekId',
+          'publishedAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.hostId is string && isValidId(data.hostId) &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 80 &&
+        isValidOptionalAssetOrHttpsUrl(data, 'hostAvatarUrl') &&
+        isValidSlug(data.slug) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.excerpt is string && data.excerpt.size() >= 1 && data.excerpt.size() <= 400 &&
+        data.contentMarkdown is string && data.contentMarkdown.size() >= 1 && data.contentMarkdown.size() <= 20000 &&
+        isValidOptionalAssetOrHttpsUrl(data, 'coverImageUrl') &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.status in ['draft', 'published'] &&
+        (!('weekId' in data) || data.weekId == '' || isValidWeekId(data.weekId)) &&
+        (data.publishedAt == null || data.publishedAt is timestamp) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collection: /chart_tracks/{trackId}
+    // Weekly hitlist catalog with weighted score & atomic voting
+    // ---------------------------------------------------------
+    match /chart_tracks/{trackId} {
+      allow get: if isValidId(trackId) && (
+        existing().isActive == true || isAdmin()
+      );
+
+      allow list: if existing().isActive == true || isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(trackId) &&
+        isValidChartTrack(incoming()) &&
+        incoming().submittedByUid == request.auth.uid &&
+        incoming().isActive == true &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().weeklyPlays == 0 &&
+        incoming().weeklyOutboundClicks == 0 &&
+        incoming().weeklyShares == 0 && (
+          (incoming().votesThisWeek == 0 && incoming().score == 0) ||
+          (
+            incoming().votesThisWeek == 1 &&
+            incoming().score == 10 &&
+            existsAfter(/databases/$(database)/documents/chart_votes/$(incoming().currentWeekId + '_' + trackId + '_' + request.auth.uid))
+          )
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(trackId) &&
+        isValidChartTrack(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().submittedByUid == existing().submittedByUid &&
+        incoming().isCommunitySubmission == existing().isCommunitySubmission &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Admin rollover & moderation
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'isActive',
+              'currentWeekId',
+              'votesThisWeek',
+              'weeklyPlays',
+              'weeklyOutboundClicks',
+              'weeklyShares',
+              'score',
+              'lastWeekRank',
+              'peakRank',
+              'weeksOnChart',
+              'coverUrl',
+              'previewUrl',
+              'spotifyUrl',
+              'youtubeUrl',
+              'appleMusicUrl',
+              'soundcloudUrl',
+              'youtubeId',
+              'spotifyTrackId',
+              'updatedAt'
+            ])
+          ) ||
+          // Action 2: Cast weekly verified vote (+1 vote, +10 score) atomically paired with chart_votes creation
+          (
+            existing().isActive == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['votesThisWeek', 'score', 'currentWeekId', 'updatedAt']) &&
+            incoming().votesThisWeek == existing().votesThisWeek + 1 &&
+            incoming().score == existing().score + 10 &&
+            !exists(/databases/$(database)/documents/chart_votes/$(incoming().currentWeekId + '_' + trackId + '_' + request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/chart_votes/$(incoming().currentWeekId + '_' + trackId + '_' + request.auth.uid))
+          ) ||
+          // Action 3: Undo weekly verified vote (-1 vote, -10 score) atomically paired with chart_votes deletion
+          (
+            existing().isActive == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['votesThisWeek', 'score', 'updatedAt']) &&
+            incoming().votesThisWeek == existing().votesThisWeek - 1 &&
+            incoming().score == existing().score - 10 &&
+            exists(/databases/$(database)/documents/chart_votes/$(existing().currentWeekId + '_' + trackId + '_' + request.auth.uid)) &&
+            !existsAfter(/databases/$(database)/documents/chart_votes/$(existing().currentWeekId + '_' + trackId + '_' + request.auth.uid))
+          ) ||
+          // Action 4: Track weekly stream play (+1 play, +2 score)
+          (
+            existing().isActive == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['weeklyPlays', 'score', 'updatedAt']) &&
+            incoming().weeklyPlays == existing().weeklyPlays + 1 &&
+            incoming().score == existing().score + 2
+          ) ||
+          // Action 5: Track outbound streaming click (+1 click, +3 score)
+          (
+            existing().isActive == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['weeklyOutboundClicks', 'score', 'updatedAt']) &&
+            incoming().weeklyOutboundClicks == existing().weeklyOutboundClicks + 1 &&
+            incoming().score == existing().score + 3
+          ) ||
+          // Action 6: Track share (+1 share, +5 score)
+          (
+            existing().isActive == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['weeklyShares', 'score', 'updatedAt']) &&
+            incoming().weeklyShares == existing().weeklyShares + 1 &&
+            incoming().score == existing().score + 5
+          )
+        );
+
+      allow delete: if isValidId(trackId) && isAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // Collection: /chart_votes/{voteId}
+    // Weekly anti-fraud ID: {weekId}_{trackId}_{userId}
+    // ---------------------------------------------------------
+    match /chart_votes/{voteId} {
+      allow get: if isSignedIn() && isValidId(voteId) && existing().userId == request.auth.uid;
+
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(voteId) &&
+        isValidChartVote(incoming()) &&
+        voteId == incoming().weekId + '_' + incoming().trackId + '_' + request.auth.uid &&
+        incoming().createdAt == request.time && (
+          (
+            exists(/databases/$(database)/documents/chart_tracks/$(incoming().trackId)) &&
+            get(/databases/$(database)/documents/chart_tracks/$(incoming().trackId)).data.isActive == true &&
+            getAfter(/databases/$(database)/documents/chart_tracks/$(incoming().trackId)).data.votesThisWeek ==
+              get(/databases/$(database)/documents/chart_tracks/$(incoming().trackId)).data.votesThisWeek + 1
+          ) ||
+          (
+            !exists(/databases/$(database)/documents/chart_tracks/$(incoming().trackId)) &&
+            existsAfter(/databases/$(database)/documents/chart_tracks/$(incoming().trackId)) &&
+            getAfter(/databases/$(database)/documents/chart_tracks/$(incoming().trackId)).data.votesThisWeek == 1
+          )
+        );
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(voteId) &&
+        existing().userId == request.auth.uid &&
+        exists(/databases/$(database)/documents/chart_tracks/$(existing().trackId)) &&
+        get(/databases/$(database)/documents/chart_tracks/$(existing().trackId)).data.isActive == true &&
+        getAfter(/databases/$(database)/documents/chart_tracks/$(existing().trackId)).data.votesThisWeek ==
+          get(/databases/$(database)/documents/chart_tracks/$(existing().trackId)).data.votesThisWeek - 1;
+    }
+
+    // ---------------------------------------------------------
+    // Collection: /blog_hosts/{hostId}
+    // Editorial crew hosts (public read when active, admin write)
+    // ---------------------------------------------------------
+    match /blog_hosts/{hostId} {
+      allow get: if isValidId(hostId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(hostId) &&
+        isValidBlogHost(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(hostId) &&
+        isValidBlogHost(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'role',
+          'avatarUrl',
+          'bio',
+          'writingStyle',
+          'isActive',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(hostId) && isAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // Collection: /news_articles/{articleId}
+    // Host-authored news & Monday chart recaps
+    // ---------------------------------------------------------
+    match /news_articles/{articleId} {
+      allow get: if isValidId(articleId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(articleId) &&
+        isValidNewsArticle(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(articleId) &&
+        isValidNewsArticle(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'hostId',
+          'hostName',
+          'hostAvatarUrl',
+          'slug',
+          'title',
+          'excerpt',
+          'contentMarkdown',
+          'coverImageUrl',
+          'category',
+          'status',
+          'weekId',
+          'publishedAt',
+          'createdAt',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    // ---------------------------------------------------------
+    // Collection: /admins/{adminUid}
+    // Read-only self-check; no client self-promotion allowed
+    // ---------------------------------------------------------
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+  }
+}
