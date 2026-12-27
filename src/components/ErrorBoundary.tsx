@@ -29,21 +29,19 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#09090B] text-zinc-100 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-[#121215] border border-zinc-800 rounded-2xl p-6 text-center space-y-4">
-            <p className="text-xs font-medium text-[#E11D48] uppercase tracking-wider">
-              Jacobi Music TV
-            </p>
-            <h1 className="font-display text-xl font-bold text-white">
+        <div className="min-h-screen bg-[#F6F2EA] text-[#1D2C47] flex items-center justify-center p-6">
+          <div className="max-w-md w-full studio-card rounded-3xl p-8 text-center space-y-4">
+            <p className="text-xs font-semibold text-[#C84B31]">Jacobi Music TV</p>
+            <h1 className="font-display text-2xl font-bold text-[#1D2C47]">
               Noget gik galt med forbindelsen
             </h1>
-            <p className="text-sm text-zinc-400 leading-relaxed">
+            <p className="text-sm text-[#4A586E] leading-relaxed">
               Prøv at genindlæse siden for at genoprette forbindelsen til udsendelsen og hitlisten.
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-5 py-2.5 text-sm font-semibold text-white bg-[#E11D48] hover:bg-[#BE123C] rounded-xl transition-colors cursor-pointer"
+              className="px-5 py-2.5 text-sm font-semibold rounded-2xl studio-btn-navy cursor-pointer"
             >
               Genindlæs stationen
             </button>

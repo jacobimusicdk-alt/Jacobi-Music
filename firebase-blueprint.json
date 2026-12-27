@@ -211,6 +211,67 @@
       },
       "required": ["trackId", "userId", "weekId", "createdAt"]
     },
+    "PulseMessageDoc": {
+      "title": "PulseMessageDoc",
+      "description": "Real-time Backstage Pulse chat message or viewer song request.",
+      "type": "object",
+      "properties": {
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the signed-in author"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Public display name"
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "City or region label"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "description": "Message or song request text"
+        },
+        "isRequest": {
+          "type": "boolean",
+          "description": "Whether the message is a song request for the broadcast"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "played"],
+          "description": "Request status managed by station admins"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when posted"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated"
+        }
+      },
+      "required": [
+        "authorUid",
+        "authorName",
+        "city",
+        "text",
+        "isRequest",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
     "BlogHostDoc": {
       "title": "BlogHostDoc",
       "description": "Editorial host profile used for publishing news and weekly chart recap articles.",
@@ -384,6 +445,372 @@
         }
       },
       "required": ["role", "createdAt"]
+    },
+    "FilmProjectDoc": {
+      "title": "FilmProjectDoc",
+      "description": "AI Film Production Studio project containing metadata, genre, visual style, budget, version, archive state, and history note.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "genre": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "visualStyle": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["development", "pre_production", "production", "post_production", "completed", "archived"] },
+        "budgetUsd": { "type": "number" },
+        "version": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "archived": { "type": "boolean" },
+        "posterUrl": { "type": "string", "maxLength": 400 },
+        "assetsNote": { "type": "string", "maxLength": 1000 },
+        "historyLog": { "type": "string", "maxLength": 4000 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "genre", "visualStyle", "status", "budgetUsd", "version", "archived", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "FilmScreenplayDoc": {
+      "title": "FilmScreenplayDoc",
+      "description": "Formatted screenplay with story structure, logline, scene count, and revision tracking.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "logline": { "type": "string", "maxLength": 600 },
+        "structure": { "type": "string", "maxLength": 2000 },
+        "content": { "type": "string", "maxLength": 120000 },
+        "format": { "type": "string", "enum": ["fountain", "standard_screenplay"] },
+        "version": { "type": "integer" },
+        "status": { "type": "string", "enum": ["draft", "revised", "locked"] },
+        "sceneCount": { "type": "integer" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "title", "logline", "structure", "content", "format", "version", "status", "sceneCount", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "FilmRevisionDoc": {
+      "title": "FilmRevisionDoc",
+      "description": "Immutable screenplay revision snapshot for version history.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "version": { "type": "integer" },
+        "note": { "type": "string", "maxLength": 400 },
+        "content": { "type": "string", "maxLength": 120000 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "version", "note", "content", "ownerUid", "createdAt"]
+    },
+    "FilmCharacterDoc": {
+      "title": "FilmCharacterDoc",
+      "description": "Central character profile ensuring visual and narrative consistency across scenes.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "maxLength": 120 },
+        "referencePhotoUrl": { "type": "string", "maxLength": 400 },
+        "facialTraits": { "type": "string", "maxLength": 800 },
+        "physicalAppearance": { "type": "string", "maxLength": 800 },
+        "clothing": { "type": "string", "maxLength": 800 },
+        "personality": { "type": "string", "maxLength": 800 },
+        "voiceProfile": { "type": "string", "maxLength": 400 },
+        "dialogueStyle": { "type": "string", "maxLength": 600 },
+        "relationships": { "type": "string", "maxLength": 1000 },
+        "characterArc": { "type": "string", "maxLength": 1000 },
+        "sceneHistory": { "type": "string", "maxLength": 800 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "name", "role", "referencePhotoUrl", "facialTraits", "physicalAppearance", "clothing", "personality", "voiceProfile", "dialogueStyle", "relationships", "characterArc", "sceneHistory", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "FilmSceneDoc": {
+      "title": "FilmSceneDoc",
+      "description": "Cinematic scene blueprint with camera, lighting, atmosphere, sound design, and shot type.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sceneNumber": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "location": { "type": "string", "maxLength": 160 },
+        "intExt": { "type": "string", "enum": ["INT", "EXT", "INT/EXT"] },
+        "timeOfDay": { "type": "string", "enum": ["DAWN", "DAY", "DUSK", "NIGHT", "MAGIC_HOUR", "CONTINUOUS"] },
+        "characterNames": { "type": "string", "maxLength": 600 },
+        "action": { "type": "string", "maxLength": 4000 },
+        "dialogue": { "type": "string", "maxLength": 4000 },
+        "cameraPosition": { "type": "string", "maxLength": 300 },
+        "cameraMovement": { "type": "string", "maxLength": 300 },
+        "lensFraming": { "type": "string", "maxLength": 300 },
+        "shotType": { "type": "string", "enum": ["wide", "medium", "close_up", "extreme_close_up", "tracking", "over_the_shoulder", "establishing", "pov"] },
+        "lighting": { "type": "string", "maxLength": 400 },
+        "atmosphere": { "type": "string", "maxLength": 400 },
+        "soundDesign": { "type": "string", "maxLength": 500 },
+        "durationSec": { "type": "number" },
+        "continuityNotes": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["planned", "ready", "generating", "approved"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "sceneNumber", "title", "location", "intExt", "timeOfDay", "characterNames", "action", "dialogue", "cameraPosition", "cameraMovement", "lensFraming", "shotType", "lighting", "atmosphere", "soundDesign", "durationSec", "continuityNotes", "status", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "FilmVideoJobDoc": {
+      "title": "FilmVideoJobDoc",
+      "description": "Tracked AI video generation job with provider metadata, retries, error reporting, and explicit approval flag.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sceneId": { "type": "string", "maxLength": 128 },
+        "sceneNumber": { "type": "integer" },
+        "provider": { "type": "string", "maxLength": 80 },
+        "model": { "type": "string", "maxLength": 80 },
+        "mode": { "type": "string", "enum": ["text_to_video", "image_to_video", "reference_image"] },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "continuityPrompt": { "type": "string", "maxLength": 4000 },
+        "referenceImageUrl": { "type": "string", "maxLength": 400 },
+        "durationSec": { "type": "integer" },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16"] },
+        "resolution": { "type": "string", "enum": ["360p", "720p", "1080p", "4k"] },
+        "status": { "type": "string", "enum": ["awaiting_approval", "queued", "running", "completed", "failed", "approved", "rejected"] },
+        "attempts": { "type": "integer" },
+        "errorMessage": { "type": "string", "maxLength": 1200 },
+        "outputUrl": { "type": "string", "maxLength": 400 },
+        "approved": { "type": "boolean" },
+        "estimatedCostUsd": { "type": "number" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "sceneId", "sceneNumber", "provider", "model", "mode", "prompt", "continuityPrompt", "referenceImageUrl", "durationSec", "aspectRatio", "resolution", "status", "attempts", "errorMessage", "outputUrl", "approved", "estimatedCostUsd", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "FilmContinuityLogDoc": {
+      "title": "FilmContinuityLogDoc",
+      "description": "Continuity tracking snapshot linking character state, props, lighting, positions, and story progression across scenes.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sceneId": { "type": "string", "maxLength": 128 },
+        "sceneNumber": { "type": "integer" },
+        "characterStates": { "type": "string", "maxLength": 2000 },
+        "clothing": { "type": "string", "maxLength": 1000 },
+        "location": { "type": "string", "maxLength": 300 },
+        "props": { "type": "string", "maxLength": 1000 },
+        "lighting": { "type": "string", "maxLength": 500 },
+        "timeOfDay": { "type": "string", "maxLength": 60 },
+        "cameraStyle": { "type": "string", "maxLength": 500 },
+        "previousEnding": { "type": "string", "maxLength": 1000 },
+        "characterPositions": { "type": "string", "maxLength": 1000 },
+        "storyProgression": { "type": "string", "maxLength": 1500 },
+        "instructions": { "type": "string", "maxLength": 4000 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "sceneId", "sceneNumber", "characterStates", "clothing", "location", "props", "lighting", "timeOfDay", "cameraStyle", "previousEnding", "characterPositions", "storyProgression", "instructions", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "FilmTimelineDoc": {
+      "title": "FilmTimelineDoc",
+      "description": "Resumable multi-track editing timeline (EDL) with video, audio, dialogue, music, transitions, titles, subtitles, and FFmpeg export state.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "fps": { "type": "integer" },
+        "resolution": { "type": "string", "enum": ["1280x720", "1920x1080"] },
+        "clipsJson": { "type": "string", "maxLength": 60000 },
+        "audioTracksJson": { "type": "string", "maxLength": 40000 },
+        "titlesJson": { "type": "string", "maxLength": 20000 },
+        "subtitlesJson": { "type": "string", "maxLength": 20000 },
+        "totalDurationSec": { "type": "number" },
+        "exportStatus": { "type": "string", "enum": ["idle", "exporting", "completed", "failed"] },
+        "exportUrl": { "type": "string", "maxLength": 400 },
+        "exportError": { "type": "string", "maxLength": 1000 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "name", "fps", "resolution", "clipsJson", "audioTracksJson", "titlesJson", "subtitlesJson", "totalDurationSec", "exportStatus", "exportUrl", "exportError", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "FilmAudioAssetDoc": {
+      "title": "FilmAudioAssetDoc",
+      "description": "Sound production asset (voice-over, AI dialogue, SFX, or licensed music track) synced to a film timeline.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["voice_over", "dialogue", "sfx", "music"] },
+        "source": { "type": "string", "enum": ["ai_tts", "upload", "library"] },
+        "url": { "type": "string", "maxLength": 400 },
+        "voice": { "type": "string", "maxLength": 60 },
+        "transcript": { "type": "string", "maxLength": 2000 },
+        "durationSec": { "type": "number" },
+        "volume": { "type": "number" },
+        "startTimeSec": { "type": "number" },
+        "licenseNote": { "type": "string", "maxLength": 300 },
+        "sceneId": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "name", "category", "source", "url", "voice", "transcript", "durationSec", "volume", "startTimeSec", "licenseNote", "sceneId", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "FilmDirectorPlanDoc": {
+      "title": "FilmDirectorPlanDoc",
+      "description": "AI Film Director production plan requiring explicit approval before submitting costly video generation jobs.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "screenplayId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "toneNotes": { "type": "string", "maxLength": 1500 },
+        "shotsJson": { "type": "string", "maxLength": 60000 },
+        "continuityChecklist": { "type": "string", "maxLength": 3000 },
+        "estimatedJobs": { "type": "integer" },
+        "estimatedCostUsd": { "type": "number" },
+        "status": { "type": "string", "enum": ["awaiting_approval", "approved", "rejected", "dispatched"] },
+        "approvalNote": { "type": "string", "maxLength": 600 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "screenplayId", "summary", "toneNotes", "shotsJson", "continuityChecklist", "estimatedJobs", "estimatedCostUsd", "status", "approvalNote", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "EditorProjectDoc": {
+      "title": "EditorProjectDoc",
+      "description": "Non-linear video editor project containing timeline tracks, clips, effects, transitions, text overlays, and export settings.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "fps": { "type": "integer" },
+        "resolution": { "type": "string", "enum": ["1280x720", "1920x1080", "3840x2160"] },
+        "aspectRatio": { "type": "string", "enum": ["16:9", "9:16", "1:1"] },
+        "timelineJson": { "type": "string", "maxLength": 200000 },
+        "durationSec": { "type": "number" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "fps", "resolution", "aspectRatio", "timelineJson", "durationSec", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "EditorAssetDoc": {
+      "title": "EditorAssetDoc",
+      "description": "Reusable media library asset (video, image, or audio) organized into folders and shared across film/editor projects.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "folder": { "type": "string", "maxLength": 80 },
+        "kind": { "type": "string", "enum": ["video", "image", "audio"] },
+        "source": { "type": "string", "enum": ["upload", "firebase_storage", "ai_film", "library"] },
+        "url": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "storageUrl": { "type": "string", "maxLength": 500 },
+        "mimeType": { "type": "string", "maxLength": 100 },
+        "durationSec": { "type": "number" },
+        "width": { "type": "integer" },
+        "height": { "type": "integer" },
+        "sizeBytes": { "type": "integer" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "folder", "kind", "source", "url", "storageUrl", "mimeType", "durationSec", "width", "height", "sizeBytes", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "EditorRenderJobDoc": {
+      "title": "EditorRenderJobDoc",
+      "description": "Server-side FFmpeg render job record with live progress, output MP4 link, and error reporting.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectTitle": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "serverJobId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["queued", "rendering", "completed", "failed", "cancelled"] },
+        "progress": { "type": "integer" },
+        "stage": { "type": "string", "maxLength": 200 },
+        "resolution": { "type": "string", "enum": ["1280x720", "1920x1080", "3840x2160"] },
+        "fps": { "type": "integer" },
+        "outputUrl": { "type": "string", "maxLength": 500 },
+        "storageUrl": { "type": "string", "maxLength": 500 },
+        "sizeBytes": { "type": "integer" },
+        "errorMessage": { "type": "string", "maxLength": 1200 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "projectTitle", "serverJobId", "status", "progress", "stage", "resolution", "fps", "outputUrl", "storageUrl", "sizeBytes", "errorMessage", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "FilmFlowClipDoc": {
+      "title": "FilmFlowClipDoc",
+      "description": "External Google Flow imported video or reference image associated with a project, scene, characters, original prompt, approval status, and production history.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "kind": { "type": "string", "enum": ["video", "image"] },
+        "url": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "prompt": { "type": "string", "maxLength": 4000 },
+        "flowNotes": { "type": "string", "maxLength": 1500 },
+        "sceneId": { "type": "string", "maxLength": 128 },
+        "sceneNumber": { "type": "integer" },
+        "characterIds": { "type": "string", "maxLength": 600 },
+        "characterNames": { "type": "string", "maxLength": 600 },
+        "durationSec": { "type": "number" },
+        "width": { "type": "integer" },
+        "height": { "type": "integer" },
+        "status": { "type": "string", "enum": ["imported", "in_review", "approved", "rejected"] },
+        "historyLog": { "type": "string", "maxLength": 4000 },
+        "sentToEditor": { "type": "boolean" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "title", "kind", "url", "prompt", "flowNotes", "sceneId", "sceneNumber", "characterIds", "characterNames", "durationSec", "width", "height", "status", "historyLog", "sentToEditor", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "FilmLocationDoc": {
+      "title": "FilmLocationDoc",
+      "description": "Reusable filming/production location with lighting, atmosphere, time of day, and reference visual.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "intExt": { "type": "string", "enum": ["INT", "EXT", "INT/EXT"] },
+        "timeOfDay": { "type": "string", "enum": ["DAWN", "DAY", "DUSK", "NIGHT", "MAGIC_HOUR", "CONTINUOUS"] },
+        "description": { "type": "string", "maxLength": 2000 },
+        "lightingNotes": { "type": "string", "maxLength": 800 },
+        "atmosphere": { "type": "string", "maxLength": 800 },
+        "referenceImageUrl": { "type": "string", "maxLength": 400 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "name", "intExt", "timeOfDay", "description", "lightingNotes", "atmosphere", "referenceImageUrl", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "FilmShotDoc": {
+      "title": "FilmShotDoc",
+      "description": "Granular shot record linking a scene, location, characters, prompt, camera framing, and resulting Flow or Veo clip.",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sceneId": { "type": "string", "maxLength": 128 },
+        "sceneNumber": { "type": "integer" },
+        "shotNumber": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "shotType": { "type": "string", "enum": ["wide", "medium", "close_up", "extreme_close_up", "tracking", "over_the_shoulder", "establishing", "pov"] },
+        "locationId": { "type": "string", "maxLength": 128 },
+        "characterNames": { "type": "string", "maxLength": 600 },
+        "cameraMovement": { "type": "string", "maxLength": 300 },
+        "lensFraming": { "type": "string", "maxLength": 300 },
+        "prompt": { "type": "string", "maxLength": 4000 },
+        "durationSec": { "type": "number" },
+        "source": { "type": "string", "enum": ["planned", "google_flow", "google_veo", "upload"] },
+        "clipUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["planned", "in_progress", "review", "approved", "rejected"] },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "sceneId", "sceneNumber", "shotNumber", "title", "shotType", "locationId", "characterNames", "cameraMovement", "lensFraming", "prompt", "durationSec", "source", "clipUrl", "status", "ownerUid", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -394,6 +821,10 @@
     "/chart_votes/{voteId}": {
       "schema": { "$ref": "#/entities/ChartVoteDoc" },
       "description": "Anti-fraud weekly vote records keyed by {weekId}_{trackId}_{userId}."
+    },
+    "/pulse_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/PulseMessageDoc" },
+      "description": "Real-time Backstage Pulse viewer chat and song requests."
     },
     "/blog_hosts/{hostId}": {
       "schema": { "$ref": "#/entities/BlogHostDoc" },
@@ -406,6 +837,70 @@
     "/admins/{adminUid}": {
       "schema": { "$ref": "#/entities/AdminDoc" },
       "description": "Trusted station administrator allowlist."
+    },
+    "/film_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/FilmProjectDoc" },
+      "description": "AI Film Production Studio projects owned by verified admins or creators."
+    },
+    "/film_projects/{projectId}/screenplays/{screenplayId}": {
+      "schema": { "$ref": "#/entities/FilmScreenplayDoc" },
+      "description": "Screenplay documents inside a film project."
+    },
+    "/film_projects/{projectId}/screenplays/{screenplayId}/revisions/{revisionId}": {
+      "schema": { "$ref": "#/entities/FilmRevisionDoc" },
+      "description": "Immutable version history snapshots for a screenplay."
+    },
+    "/film_projects/{projectId}/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/FilmCharacterDoc" },
+      "description": "Central character database for a film project."
+    },
+    "/film_projects/{projectId}/scenes/{sceneId}": {
+      "schema": { "$ref": "#/entities/FilmSceneDoc" },
+      "description": "Cinematic scenes and shot configurations for a film project."
+    },
+    "/film_projects/{projectId}/video_jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/FilmVideoJobDoc" },
+      "description": "AI video generation jobs and clip approval states for a film project."
+    },
+    "/film_projects/{projectId}/continuity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/FilmContinuityLogDoc" },
+      "description": "Continuity engine state logs and auto-generated continuity instructions."
+    },
+    "/film_projects/{projectId}/timelines/{timelineId}": {
+      "schema": { "$ref": "#/entities/FilmTimelineDoc" },
+      "description": "Resumable multi-track editing timelines and FFmpeg export metadata."
+    },
+    "/film_projects/{projectId}/audio_assets/{assetId}": {
+      "schema": { "$ref": "#/entities/FilmAudioAssetDoc" },
+      "description": "Sound production assets (AI TTS dialogue, voice-overs, SFX, music)."
+    },
+    "/film_projects/{projectId}/director_plans/{planId}": {
+      "schema": { "$ref": "#/entities/FilmDirectorPlanDoc" },
+      "description": "AI Film Director production plans gated on explicit approval."
+    },
+    "/editor_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/EditorProjectDoc" },
+      "description": "Built-in professional non-linear video editor projects."
+    },
+    "/editor_assets/{assetId}": {
+      "schema": { "$ref": "#/entities/EditorAssetDoc" },
+      "description": "Shared media library assets for the video editor."
+    },
+    "/editor_render_jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/EditorRenderJobDoc" },
+      "description": "Tracked FFmpeg render jobs for video editor exports."
+    },
+    "/film_projects/{projectId}/flow_clips/{clipId}": {
+      "schema": { "$ref": "#/entities/FilmFlowClipDoc" },
+      "description": "Google Flow externally generated videos and reference images imported into a film project."
+    },
+    "/film_projects/{projectId}/locations/{locationId}": {
+      "schema": { "$ref": "#/entities/FilmLocationDoc" },
+      "description": "Reusable filming locations linked to scenes and shots."
+    },
+    "/film_projects/{projectId}/shots/{shotId}": {
+      "schema": { "$ref": "#/entities/FilmShotDoc" },
+      "description": "Granular shot list linked to scenes, locations, characters, and generated/imported clips."
     }
   }
 }

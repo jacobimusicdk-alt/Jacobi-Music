@@ -1,17 +1,33 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-studio-canvas: #05070c;
+  --color-studio-surface: #0d121a;
+  --color-studio-oak-soft: #141b26;
+  --color-studio-oak-border: rgba(148, 163, 184, 0.14);
+  --color-studio-oak-trim: rgba(148, 163, 184, 0.24);
+  --color-studio-navy: #f1f5f9;
+  --color-studio-screen: #070a10;
+  --color-studio-slate: #cbd5e1;
+  --color-studio-muted: #94a3b8;
+  --color-studio-amber: #0ea5e9;
+  --color-studio-amber-hover: #0284c7;
+  --color-studio-coral: #0284c7;
+  --color-studio-coral-hover: #0369a1;
 }
 
 @layer base {
   body {
     font-family: var(--font-sans);
-    background-color: #09090b;
-    color: #f4f4f5;
-    letter-spacing: 0.005em;
+    background-color: #05070c;
+    color: #f1f5f9;
+    color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   h1,
@@ -20,7 +36,184 @@
   h4 {
     font-family: var(--font-display);
     text-wrap: balance;
+    letter-spacing: -0.024em;
   }
+
+  /* Subtle dark scrollbars matching Broadcast Obsidian */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.24) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.24);
+    border-radius: 9999px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(56, 189, 248, 0.45);
+  }
+}
+
+/* Dark broadcast obsidian-slate surfaces */
+.studio-card {
+  background-color: #0d121a;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  color: #f1f5f9;
+  box-shadow: 0 10px 30px -14px rgba(0, 0, 0, 0.72);
+}
+
+.studio-card-hover {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.studio-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: rgba(56, 189, 248, 0.32);
+  box-shadow: 0 16px 36px -14px rgba(2, 132, 199, 0.25);
+}
+
+.studio-portal {
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  box-shadow: 0 22px 48px -18px rgba(0, 0, 0, 0.88);
+}
+
+/* Primary action button (Broadcast Electric Cyan) */
+.studio-btn-amber {
+  background-color: #0ea5e9;
+  color: #03131f;
+  font-weight: 700;
+  transition: background-color 150ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 150ms ease;
+}
+
+.studio-btn-amber:hover {
+  background-color: #38bdf8;
+  box-shadow: 0 0 22px -6px rgba(56, 189, 248, 0.55);
+  transform: translateY(-1px);
+}
+
+.studio-btn-amber:active {
+  transform: scale(0.98);
+}
+
+.studio-btn-navy {
+  background-color: #161f2e;
+  color: #f1f5f9;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  transition: background-color 150ms ease, border-color 150ms ease,
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.studio-btn-navy:hover {
+  background-color: #1e2a3d;
+  border-color: rgba(56, 189, 248, 0.35);
+  transform: translateY(-1px);
+}
+
+.studio-btn-coral {
+  background-color: #0284c7;
+  color: #ffffff;
+  transition: background-color 150ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.studio-btn-coral:hover {
+  background-color: #0369a1;
+  transform: translateY(-1px);
+}
+
+.studio-tab-tray {
+  background-color: #0b1018;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.studio-tab-active {
+  background-color: #1d293b;
+  color: #f8fafc;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.studio-input {
+  background-color: #111824;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  color: #f1f5f9;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.studio-input::placeholder {
+  color: #64748b;
+}
+
+.studio-input:focus {
+  outline: none;
+  background-color: #161f2e;
+  border-color: rgba(56, 189, 248, 0.72);
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.22);
+}
+
+/* Sleek Jukebox Cover-Flow stage & vinyl disc styling */
+.jukebox-stage {
+  background: radial-gradient(
+      ellipse 70% 55% at 50% 42%,
+      rgba(14, 165, 233, 0.14) 0%,
+      rgba(8, 12, 20, 0.92) 58%,
+      rgba(5, 7, 12, 0.98) 100%
+    );
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  box-shadow: 0 30px 70px -30px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.jukebox-vinyl {
+  background:
+    radial-gradient(circle at center, #0d121a 0 18%, rgba(56, 189, 248, 0.55) 18.5% 19.5%, #070a10 20% 24%, transparent 24.5%),
+    repeating-radial-gradient(
+      circle at center,
+      rgba(255, 255, 255, 0.06) 0px,
+      rgba(255, 255, 255, 0.06) 1px,
+      rgba(8, 11, 17, 0.96) 2px,
+      rgba(8, 11, 17, 0.96) 5px
+    );
+}
+
+.jukebox-perspective {
+  perspective: 1200px;
+}
+
+@keyframes jukeboxSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.jukebox-spin-slow {
+  animation: jukeboxSpin 10s linear infinite;
+}
+
+@keyframes jukeboxEq {
+  0%, 100% { transform: scaleY(0.28); }
+  50% { transform: scaleY(1); }
+}
+
+.jukebox-eq-bar {
+  transform-origin: bottom;
+  animation: jukeboxEq 0.9s ease-in-out infinite;
+}
+
+@keyframes jukeboxProgress {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.jukebox-progress-bar {
+  transform-origin: left;
+  animation: jukeboxProgress 6.5s linear forwards;
 }
 
 @keyframes broadcastPan {
@@ -39,8 +232,84 @@
   animation: broadcastPan 24s ease-in-out infinite;
 }
 
+@keyframes newsTicker {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-news-ticker {
+  animation: newsTicker 38s linear infinite;
+}
+
+.news-ticker-wrap:hover .animate-news-ticker {
+  animation-play-state: paused;
+}
+
+/* Scoped light control-room surfaces so /admin stays crisp and readable */
+.admin-theme {
+  color-scheme: light;
+}
+
+.admin-theme .studio-card {
+  background-color: #ffffff;
+  border: 1px solid #d7e1ec;
+  color: #0f172a;
+  box-shadow: 0 10px 28px -14px rgba(15, 23, 42, 0.14);
+}
+
+.admin-theme .studio-tab-tray {
+  background-color: #e6edf5;
+  border: 1px solid #cfdbe8;
+}
+
+.admin-theme .studio-tab-active {
+  background-color: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 2px 6px -1px rgba(15, 23, 42, 0.12);
+}
+
+.admin-theme .studio-input {
+  background-color: #f4f7fb;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+}
+
+.admin-theme .studio-input::placeholder {
+  color: #64748b;
+}
+
+.admin-theme .studio-input:focus {
+  background-color: #ffffff;
+  border-color: #0284c7;
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.18);
+}
+
+.admin-theme .studio-btn-navy {
+  background-color: #0f172a;
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.admin-theme .studio-btn-navy:hover {
+  background-color: #1e293b;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-broadcast-pan {
+  .animate-broadcast-pan,
+  .animate-news-ticker,
+  .jukebox-eq-bar,
+  .jukebox-spin-slow,
+  .jukebox-progress-bar {
     animation: none;
+  }
+  .studio-card-hover:hover,
+  .studio-btn-amber:hover,
+  .studio-btn-navy:hover,
+  .studio-btn-coral:hover {
+    transform: none;
   }
 }

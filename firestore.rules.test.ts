@@ -1,12 +1,18 @@
 /**
  * Security Rules Specification & Dirty Dozen Verification Matrix
- * for Jacobi Music TV (chart_tracks, chart_votes, blog_hosts, news_articles, admins).
+ * for Jacobi Music TV (chart_tracks, chart_votes, pulse_messages, blog_hosts, news_articles, admins).
  */
 
 export interface SecurityTestCase {
   id: string;
   name: string;
-  collection: 'chart_tracks' | 'chart_votes' | 'blog_hosts' | 'news_articles' | 'admins';
+  collection:
+    | 'chart_tracks'
+    | 'chart_votes'
+    | 'pulse_messages'
+    | 'blog_hosts'
+    | 'news_articles'
+    | 'admins';
   operation: 'create' | 'update' | 'delete' | 'get' | 'list';
   expected: 'PERMISSION_DENIED' | 'ALLOWED';
   rationale: string;
@@ -31,7 +37,7 @@ export const DIRTY_DOZEN_SECURITY_CASES: SecurityTestCase[] = [
   },
   {
     id: 'DD-03',
-    name: 'Inflated score delta during weeklyPlays update (+500 instead of +2)',
+    name: 'Inflated score delta during weeklyPlays update',
     collection: 'chart_tracks',
     operation: 'update',
     expected: 'PERMISSION_DENIED',
@@ -39,11 +45,11 @@ export const DIRTY_DOZEN_SECURITY_CASES: SecurityTestCase[] = [
   },
   {
     id: 'DD-04',
-    name: 'Identity spoofing on chart track submission',
+    name: 'Non-admin archiving track or modifying streaming URLs',
     collection: 'chart_tracks',
-    operation: 'create',
+    operation: 'update',
     expected: 'PERMISSION_DENIED',
-    rationale: 'Create enforces submittedByUid == request.auth.uid.',
+    rationale: 'Metadata editing and archiving require isAdmin().',
   },
   {
     id: 'DD-05',
@@ -63,50 +69,50 @@ export const DIRTY_DOZEN_SECURITY_CASES: SecurityTestCase[] = [
   },
   {
     id: 'DD-07',
-    name: 'Non-admin attempting to publish news article',
-    collection: 'news_articles',
+    name: 'Backstage Pulse authorUid spoofing',
+    collection: 'pulse_messages',
     operation: 'create',
     expected: 'PERMISSION_DENIED',
-    rationale: 'news_articles write operations strictly require isAdmin().',
+    rationale: 'isValidPulseMessage enforces authorUid == request.auth.uid.',
   },
   {
     id: 'DD-08',
-    name: 'Public user reading or listing draft news articles',
-    collection: 'news_articles',
-    operation: 'list',
+    name: 'Non-admin deleting another user Backstage Pulse message',
+    collection: 'pulse_messages',
+    operation: 'delete',
     expected: 'PERMISSION_DENIED',
-    rationale: 'allow list requires existing().status == "published" || isAdmin().',
+    rationale: 'allow delete requires authorUid == request.auth.uid || isAdmin().',
   },
   {
     id: 'DD-09',
-    name: 'Non-admin modifying blog_hosts profiles',
-    collection: 'blog_hosts',
+    name: 'Non-admin marking song request as played',
+    collection: 'pulse_messages',
     operation: 'update',
     expected: 'PERMISSION_DENIED',
-    rationale: 'blog_hosts writes strictly require isAdmin().',
+    rationale: 'Updating pulse_messages.status requires isAdmin().',
   },
   {
     id: 'DD-10',
-    name: 'Shadow field injection on chart_tracks or news_articles',
+    name: 'Non-admin publishing news article or reading drafts',
     collection: 'news_articles',
     operation: 'create',
     expected: 'PERMISSION_DENIED',
-    rationale: 'isValidNewsArticle enforces data.keys().hasOnly([...]).',
+    rationale: 'news_articles writes and draft reads strictly require isAdmin().',
   },
   {
     id: 'DD-11',
-    name: 'Unverified admin email spoof',
-    collection: 'news_articles',
-    operation: 'delete',
+    name: 'Shadow field injection or oversized message text',
+    collection: 'pulse_messages',
+    operation: 'create',
     expected: 'PERMISSION_DENIED',
-    rationale: 'isAdmin() requires request.auth.token.email_verified == true.',
+    rationale: 'hasOnly([...]) and text.size() <= 400 reject ghost/oversized fields.',
   },
   {
     id: 'DD-12',
-    name: 'Client-forged createdAt timestamp or poisoned document ID',
+    name: 'Unverified admin email spoof or forged createdAt timestamp',
     collection: 'chart_tracks',
     operation: 'create',
     expected: 'PERMISSION_DENIED',
-    rationale: 'Create enforces isValidId(trackId) and incoming().createdAt == request.time.',
+    rationale: 'isAdmin() requires email_verified == true; create checks createdAt == request.time.',
   },
 ];

@@ -173,6 +173,37 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidPulseMessage(data) {
+      return data.keys().hasAll([
+          'authorUid',
+          'authorName',
+          'city',
+          'text',
+          'isRequest',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'authorUid',
+          'authorName',
+          'city',
+          'text',
+          'isRequest',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.authorUid is string && isValidId(data.authorUid) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+        data.city is string && data.city.size() >= 1 && data.city.size() <= 50 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 400 &&
+        data.isRequest is bool &&
+        data.status in ['open', 'played'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidBlogHost(data) {
       return data.keys().hasAll([
           'name',
@@ -267,14 +298,15 @@ service cloud.firestore {
         isValidId(trackId) &&
         isValidChartTrack(incoming()) &&
         incoming().submittedByUid == request.auth.uid &&
-        incoming().isActive == true &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         incoming().weeklyPlays == 0 &&
         incoming().weeklyOutboundClicks == 0 &&
         incoming().weeklyShares == 0 && (
-          (incoming().votesThisWeek == 0 && incoming().score == 0) ||
+          (isAdmin() && incoming().votesThisWeek == 0 && incoming().score == 0) ||
+          (incoming().isActive == true && incoming().votesThisWeek == 0 && incoming().score == 0) ||
           (
+            incoming().isActive == true &&
             incoming().votesThisWeek == 1 &&
             incoming().score == 10 &&
             existsAfter(/databases/$(database)/documents/chart_votes/$(incoming().currentWeekId + '_' + trackId + '_' + request.auth.uid))
@@ -288,10 +320,16 @@ service cloud.firestore {
         incoming().submittedByUid == existing().submittedByUid &&
         incoming().isCommunitySubmission == existing().isCommunitySubmission &&
         incoming().updatedAt == request.time && (
-          // Action 1: Admin rollover & moderation
+          // Action 1: Admin rollover, metadata editing & archiving
           (
             isAdmin() &&
             incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'artistName',
+              'slug',
+              'genre',
+              'duration',
+              'audioProfile',
               'isActive',
               'currentWeekId',
               'votesThisWeek',
@@ -396,6 +434,39 @@ service cloud.firestore {
     }
 
     // ---------------------------------------------------------
+    // Collection: /pulse_messages/{messageId}
+    // Real-time Backstage Pulse viewer chat & song requests
+    // ---------------------------------------------------------
+    match /pulse_messages/{messageId} {
+      allow get: if isValidId(messageId) && (
+        existing().status in ['open', 'played'] || isAdmin()
+      );
+
+      allow list: if existing().status in ['open', 'played'] || isAdmin();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(messageId) &&
+        isValidPulseMessage(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(messageId) &&
+        isValidPulseMessage(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(messageId) && (
+          existing().authorUid == request.auth.uid || isAdmin()
+        );
+    }
+
+    // ---------------------------------------------------------
     // Collection: /blog_hosts/{hostId}
     // Editorial crew hosts (public read when active, admin write)
     // ---------------------------------------------------------
@@ -459,7 +530,6 @@ service cloud.firestore {
           'status',
           'weekId',
           'publishedAt',
-          'createdAt',
           'updatedAt'
         ]);
 
@@ -473,6 +543,892 @@ service cloud.firestore {
     match /admins/{adminUid} {
       allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
       allow list, create, update, delete: if false;
+    }
+
+    // ---------------------------------------------------------
+    // AI Film Production Studio Helpers & Rules
+    // Master Gate: every subcollection write checks parent project ownership/admin
+    // ---------------------------------------------------------
+    function isOptionalStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isFilmProjectMember(projectId) {
+      return isVerifiedUser() && (
+        isAdmin() || (
+          exists(/databases/$(database)/documents/film_projects/$(projectId)) &&
+          get(/databases/$(database)/documents/film_projects/$(projectId)).data.ownerUid == request.auth.uid
+        )
+      );
+    }
+
+    function isValidFilmProject(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'genre', 'visualStyle', 'status',
+          'budgetUsd', 'version', 'archived', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'description', 'genre', 'visualStyle', 'status',
+          'budgetUsd', 'version', 'archived', 'posterUrl', 'assetsNote',
+          'historyLog', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isStr(data.title, 1, 160) &&
+        isStr(data.description, 0, 2000) &&
+        isStr(data.genre, 1, 60) &&
+        isStr(data.visualStyle, 0, 400) &&
+        data.status in ['development', 'pre_production', 'production', 'post_production', 'completed', 'archived'] &&
+        (data.budgetUsd is int || data.budgetUsd is float) && data.budgetUsd >= 0 && data.budgetUsd <= 1000000000 &&
+        isStr(data.version, 1, 24) &&
+        data.archived is bool &&
+        isValidOptionalAssetOrHttpsUrl(data, 'posterUrl') &&
+        isOptionalStr(data, 'assetsNote', 1000) &&
+        isOptionalStr(data, 'historyLog', 4000) &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFilmScreenplay(data, projectId) {
+      return data.keys().hasAll([
+          'projectId', 'title', 'logline', 'structure', 'content',
+          'format', 'version', 'status', 'sceneCount', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'title', 'logline', 'structure', 'content',
+          'format', 'version', 'status', 'sceneCount', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.projectId == projectId &&
+        isStr(data.title, 1, 160) &&
+        isStr(data.logline, 0, 600) &&
+        isStr(data.structure, 0, 2000) &&
+        isStr(data.content, 0, 120000) &&
+        data.format in ['fountain', 'standard_screenplay'] &&
+        data.version is int && data.version >= 1 && data.version <= 10000 &&
+        data.status in ['draft', 'revised', 'locked'] &&
+        data.sceneCount is int && data.sceneCount >= 0 && data.sceneCount <= 1000 &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFilmRevision(data, projectId) {
+      return data.keys().hasAll(['projectId', 'version', 'note', 'content', 'ownerUid', 'createdAt']) &&
+        data.keys().hasOnly(['projectId', 'version', 'note', 'content', 'ownerUid', 'createdAt']) &&
+        data.projectId == projectId &&
+        data.version is int && data.version >= 1 && data.version <= 10000 &&
+        isStr(data.note, 0, 400) &&
+        isStr(data.content, 0, 120000) &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFilmCharacter(data, projectId) {
+      return data.keys().hasAll([
+          'projectId', 'name', 'role', 'referencePhotoUrl', 'facialTraits',
+          'physicalAppearance', 'clothing', 'personality', 'voiceProfile',
+          'dialogueStyle', 'relationships', 'characterArc', 'sceneHistory',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'name', 'role', 'referencePhotoUrl', 'facialTraits',
+          'physicalAppearance', 'clothing', 'personality', 'voiceProfile',
+          'dialogueStyle', 'relationships', 'characterArc', 'sceneHistory',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.projectId == projectId &&
+        isStr(data.name, 1, 120) &&
+        isStr(data.role, 0, 120) &&
+        isValidOptionalAssetOrHttpsUrl(data, 'referencePhotoUrl') &&
+        isStr(data.facialTraits, 0, 800) &&
+        isStr(data.physicalAppearance, 0, 800) &&
+        isStr(data.clothing, 0, 800) &&
+        isStr(data.personality, 0, 800) &&
+        isStr(data.voiceProfile, 0, 400) &&
+        isStr(data.dialogueStyle, 0, 600) &&
+        isStr(data.relationships, 0, 1000) &&
+        isStr(data.characterArc, 0, 1000) &&
+        isStr(data.sceneHistory, 0, 800) &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFilmScene(data, projectId) {
+      return data.keys().hasAll([
+          'projectId', 'sceneNumber', 'title', 'location', 'intExt', 'timeOfDay',
+          'characterNames', 'action', 'dialogue', 'cameraPosition', 'cameraMovement',
+          'lensFraming', 'shotType', 'lighting', 'atmosphere', 'soundDesign',
+          'durationSec', 'continuityNotes', 'status', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'sceneNumber', 'title', 'location', 'intExt', 'timeOfDay',
+          'characterNames', 'action', 'dialogue', 'cameraPosition', 'cameraMovement',
+          'lensFraming', 'shotType', 'lighting', 'atmosphere', 'soundDesign',
+          'durationSec', 'continuityNotes', 'status', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.projectId == projectId &&
+        data.sceneNumber is int && data.sceneNumber >= 1 && data.sceneNumber <= 10000 &&
+        isStr(data.title, 1, 160) &&
+        isStr(data.location, 0, 160) &&
+        data.intExt in ['INT', 'EXT', 'INT/EXT'] &&
+        data.timeOfDay in ['DAWN', 'DAY', 'DUSK', 'NIGHT', 'MAGIC_HOUR', 'CONTINUOUS'] &&
+        isStr(data.characterNames, 0, 600) &&
+        isStr(data.action, 0, 4000) &&
+        isStr(data.dialogue, 0, 4000) &&
+        isStr(data.cameraPosition, 0, 300) &&
+        isStr(data.cameraMovement, 0, 300) &&
+        isStr(data.lensFraming, 0, 300) &&
+        data.shotType in ['wide', 'medium', 'close_up', 'extreme_close_up', 'tracking', 'over_the_shoulder', 'establishing', 'pov'] &&
+        isStr(data.lighting, 0, 400) &&
+        isStr(data.atmosphere, 0, 400) &&
+        isStr(data.soundDesign, 0, 500) &&
+        (data.durationSec is int || data.durationSec is float) && data.durationSec >= 1 && data.durationSec <= 3600 &&
+        isStr(data.continuityNotes, 0, 2000) &&
+        data.status in ['planned', 'ready', 'generating', 'approved'] &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFilmVideoJob(data, projectId) {
+      return data.keys().hasAll([
+          'projectId', 'sceneId', 'sceneNumber', 'provider', 'model', 'mode',
+          'prompt', 'continuityPrompt', 'referenceImageUrl', 'durationSec',
+          'aspectRatio', 'resolution', 'status', 'attempts', 'errorMessage',
+          'outputUrl', 'approved', 'estimatedCostUsd', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'sceneId', 'sceneNumber', 'provider', 'model', 'mode',
+          'prompt', 'continuityPrompt', 'referenceImageUrl', 'durationSec',
+          'aspectRatio', 'resolution', 'status', 'attempts', 'errorMessage',
+          'outputUrl', 'approved', 'estimatedCostUsd', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.projectId == projectId &&
+        isStr(data.sceneId, 0, 128) &&
+        data.sceneNumber is int && data.sceneNumber >= 0 && data.sceneNumber <= 10000 &&
+        isStr(data.provider, 1, 80) &&
+        isStr(data.model, 1, 80) &&
+        data.mode in ['text_to_video', 'image_to_video', 'reference_image'] &&
+        isStr(data.prompt, 1, 4000) &&
+        isStr(data.continuityPrompt, 0, 4000) &&
+        isValidOptionalAssetOrHttpsUrl(data, 'referenceImageUrl') &&
+        data.durationSec is int && data.durationSec >= 1 && data.durationSec <= 60 &&
+        data.aspectRatio in ['16:9', '9:16'] &&
+        data.resolution in ['360p', '720p', '1080p', '4k'] &&
+        data.status in ['awaiting_approval', 'queued', 'running', 'completed', 'failed', 'approved', 'rejected'] &&
+        data.attempts is int && data.attempts >= 0 && data.attempts <= 20 &&
+        isStr(data.errorMessage, 0, 1200) &&
+        isValidOptionalAssetOrHttpsUrl(data, 'outputUrl') &&
+        data.approved is bool &&
+        (data.estimatedCostUsd is int || data.estimatedCostUsd is float) && data.estimatedCostUsd >= 0 && data.estimatedCostUsd <= 10000 &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFilmContinuityLog(data, projectId) {
+      return data.keys().hasAll([
+          'projectId', 'sceneId', 'sceneNumber', 'characterStates', 'clothing',
+          'location', 'props', 'lighting', 'timeOfDay', 'cameraStyle',
+          'previousEnding', 'characterPositions', 'storyProgression',
+          'instructions', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'sceneId', 'sceneNumber', 'characterStates', 'clothing',
+          'location', 'props', 'lighting', 'timeOfDay', 'cameraStyle',
+          'previousEnding', 'characterPositions', 'storyProgression',
+          'instructions', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.projectId == projectId &&
+        isStr(data.sceneId, 0, 128) &&
+        data.sceneNumber is int && data.sceneNumber >= 0 && data.sceneNumber <= 10000 &&
+        isStr(data.characterStates, 0, 2000) &&
+        isStr(data.clothing, 0, 1000) &&
+        isStr(data.location, 0, 300) &&
+        isStr(data.props, 0, 1000) &&
+        isStr(data.lighting, 0, 500) &&
+        isStr(data.timeOfDay, 0, 60) &&
+        isStr(data.cameraStyle, 0, 500) &&
+        isStr(data.previousEnding, 0, 1000) &&
+        isStr(data.characterPositions, 0, 1000) &&
+        isStr(data.storyProgression, 0, 1500) &&
+        isStr(data.instructions, 0, 4000) &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFilmTimeline(data, projectId) {
+      return data.keys().hasAll([
+          'projectId', 'name', 'fps', 'resolution', 'clipsJson', 'audioTracksJson',
+          'titlesJson', 'subtitlesJson', 'totalDurationSec', 'exportStatus',
+          'exportUrl', 'exportError', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'name', 'fps', 'resolution', 'clipsJson', 'audioTracksJson',
+          'titlesJson', 'subtitlesJson', 'totalDurationSec', 'exportStatus',
+          'exportUrl', 'exportError', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.projectId == projectId &&
+        isStr(data.name, 1, 140) &&
+        data.fps is int && data.fps >= 12 && data.fps <= 60 &&
+        data.resolution in ['1280x720', '1920x1080'] &&
+        isStr(data.clipsJson, 0, 60000) &&
+        isStr(data.audioTracksJson, 0, 40000) &&
+        isStr(data.titlesJson, 0, 20000) &&
+        isStr(data.subtitlesJson, 0, 20000) &&
+        (data.totalDurationSec is int || data.totalDurationSec is float) && data.totalDurationSec >= 0 && data.totalDurationSec <= 86400 &&
+        data.exportStatus in ['idle', 'exporting', 'completed', 'failed'] &&
+        isValidOptionalAssetOrHttpsUrl(data, 'exportUrl') &&
+        isStr(data.exportError, 0, 1000) &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFilmAudioAsset(data, projectId) {
+      return data.keys().hasAll([
+          'projectId', 'name', 'category', 'source', 'url', 'voice', 'transcript',
+          'durationSec', 'volume', 'startTimeSec', 'licenseNote', 'sceneId',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'name', 'category', 'source', 'url', 'voice', 'transcript',
+          'durationSec', 'volume', 'startTimeSec', 'licenseNote', 'sceneId',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.projectId == projectId &&
+        isStr(data.name, 1, 160) &&
+        data.category in ['voice_over', 'dialogue', 'sfx', 'music'] &&
+        data.source in ['ai_tts', 'upload', 'library'] &&
+        isValidOptionalAssetOrHttpsUrl(data, 'url') &&
+        isStr(data.voice, 0, 60) &&
+        isStr(data.transcript, 0, 2000) &&
+        (data.durationSec is int || data.durationSec is float) && data.durationSec >= 0 && data.durationSec <= 7200 &&
+        (data.volume is int || data.volume is float) && data.volume >= 0 && data.volume <= 2 &&
+        (data.startTimeSec is int || data.startTimeSec is float) && data.startTimeSec >= 0 && data.startTimeSec <= 86400 &&
+        isStr(data.licenseNote, 0, 300) &&
+        isStr(data.sceneId, 0, 128) &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFilmDirectorPlan(data, projectId) {
+      return data.keys().hasAll([
+          'projectId', 'screenplayId', 'summary', 'toneNotes', 'shotsJson',
+          'continuityChecklist', 'estimatedJobs', 'estimatedCostUsd', 'status',
+          'approvalNote', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'screenplayId', 'summary', 'toneNotes', 'shotsJson',
+          'continuityChecklist', 'estimatedJobs', 'estimatedCostUsd', 'status',
+          'approvalNote', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.projectId == projectId &&
+        isStr(data.screenplayId, 0, 128) &&
+        isStr(data.summary, 0, 2000) &&
+        isStr(data.toneNotes, 0, 1500) &&
+        isStr(data.shotsJson, 0, 60000) &&
+        isStr(data.continuityChecklist, 0, 3000) &&
+        data.estimatedJobs is int && data.estimatedJobs >= 0 && data.estimatedJobs <= 500 &&
+        (data.estimatedCostUsd is int || data.estimatedCostUsd is float) && data.estimatedCostUsd >= 0 && data.estimatedCostUsd <= 50000 &&
+        data.status in ['awaiting_approval', 'approved', 'rejected', 'dispatched'] &&
+        isStr(data.approvalNote, 0, 600) &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFilmFlowClip(data, projectId) {
+      return data.keys().hasAll([
+          'projectId', 'title', 'kind', 'url', 'prompt', 'flowNotes',
+          'sceneId', 'sceneNumber', 'characterIds', 'characterNames',
+          'durationSec', 'width', 'height', 'status', 'historyLog',
+          'sentToEditor', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'title', 'kind', 'url', 'prompt', 'flowNotes',
+          'sceneId', 'sceneNumber', 'characterIds', 'characterNames',
+          'durationSec', 'width', 'height', 'status', 'historyLog',
+          'sentToEditor', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.projectId == projectId &&
+        isStr(data.title, 1, 160) &&
+        data.kind in ['video', 'image'] &&
+        isValidOptionalAssetOrHttpsUrl(data, 'url') &&
+        isStr(data.prompt, 0, 4000) &&
+        isStr(data.flowNotes, 0, 1500) &&
+        isStr(data.sceneId, 0, 128) &&
+        data.sceneNumber is int && data.sceneNumber >= 0 && data.sceneNumber <= 10000 &&
+        isStr(data.characterIds, 0, 600) &&
+        isStr(data.characterNames, 0, 600) &&
+        (data.durationSec is int || data.durationSec is float) && data.durationSec >= 0 && data.durationSec <= 86400 &&
+        data.width is int && data.width >= 0 && data.width <= 16384 &&
+        data.height is int && data.height >= 0 && data.height <= 16384 &&
+        data.status in ['imported', 'in_review', 'approved', 'rejected'] &&
+        isStr(data.historyLog, 0, 4000) &&
+        data.sentToEditor is bool &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFilmLocation(data, projectId) {
+      return data.keys().hasAll([
+          'projectId', 'name', 'intExt', 'timeOfDay', 'description',
+          'lightingNotes', 'atmosphere', 'referenceImageUrl',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'name', 'intExt', 'timeOfDay', 'description',
+          'lightingNotes', 'atmosphere', 'referenceImageUrl',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.projectId == projectId &&
+        isStr(data.name, 1, 160) &&
+        data.intExt in ['INT', 'EXT', 'INT/EXT'] &&
+        data.timeOfDay in ['DAWN', 'DAY', 'DUSK', 'NIGHT', 'MAGIC_HOUR', 'CONTINUOUS'] &&
+        isStr(data.description, 0, 2000) &&
+        isStr(data.lightingNotes, 0, 800) &&
+        isStr(data.atmosphere, 0, 800) &&
+        isValidOptionalAssetOrHttpsUrl(data, 'referenceImageUrl') &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFilmShot(data, projectId) {
+      return data.keys().hasAll([
+          'projectId', 'sceneId', 'sceneNumber', 'shotNumber', 'title',
+          'shotType', 'locationId', 'characterNames', 'cameraMovement',
+          'lensFraming', 'prompt', 'durationSec', 'source', 'clipUrl',
+          'status', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'sceneId', 'sceneNumber', 'shotNumber', 'title',
+          'shotType', 'locationId', 'characterNames', 'cameraMovement',
+          'lensFraming', 'prompt', 'durationSec', 'source', 'clipUrl',
+          'status', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.projectId == projectId &&
+        isStr(data.sceneId, 0, 128) &&
+        data.sceneNumber is int && data.sceneNumber >= 0 && data.sceneNumber <= 10000 &&
+        data.shotNumber is int && data.shotNumber >= 1 && data.shotNumber <= 10000 &&
+        isStr(data.title, 1, 160) &&
+        data.shotType in ['wide', 'medium', 'close_up', 'extreme_close_up', 'tracking', 'over_the_shoulder', 'establishing', 'pov'] &&
+        isStr(data.locationId, 0, 128) &&
+        isStr(data.characterNames, 0, 600) &&
+        isStr(data.cameraMovement, 0, 300) &&
+        isStr(data.lensFraming, 0, 300) &&
+        isStr(data.prompt, 0, 4000) &&
+        (data.durationSec is int || data.durationSec is float) && data.durationSec >= 0.5 && data.durationSec <= 3600 &&
+        data.source in ['planned', 'google_flow', 'google_veo', 'upload'] &&
+        isValidOptionalAssetOrHttpsUrl(data, 'clipUrl') &&
+        data.status in ['planned', 'in_progress', 'review', 'approved', 'rejected'] &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /film_projects/{projectId} {
+      allow get: if isVerifiedUser() && isValidId(projectId) && (
+        existing().ownerUid == request.auth.uid || isAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        existing().ownerUid == request.auth.uid || isAdmin()
+      );
+      allow create: if isAdmin() &&
+        isValidId(projectId) &&
+        isValidFilmProject(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(projectId) &&
+        isValidFilmProject(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isAdmin() || existing().ownerUid == request.auth.uid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'genre', 'visualStyle', 'status',
+          'budgetUsd', 'version', 'archived', 'posterUrl', 'assetsNote',
+          'historyLog', 'updatedAt'
+        ]);
+      allow delete: if isValidId(projectId) && isAdmin();
+
+      match /screenplays/{screenplayId} {
+        allow get: if isVerifiedUser() && isValidId(projectId) && isValidId(screenplayId) && isFilmProjectMember(projectId);
+        allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+        allow create: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(screenplayId) &&
+          isValidFilmScreenplay(incoming(), projectId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId);
+        allow update: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(screenplayId) &&
+          isValidFilmScreenplay(incoming(), projectId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'logline', 'structure', 'content', 'format',
+            'version', 'status', 'sceneCount', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() && isValidId(projectId) && isValidId(screenplayId) && isFilmProjectMember(projectId);
+
+        match /revisions/{revisionId} {
+          allow get: if isVerifiedUser() && isValidId(projectId) && isValidId(screenplayId) && isValidId(revisionId) && isFilmProjectMember(projectId);
+          allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+          allow create: if isAdmin() &&
+            isValidId(projectId) &&
+            isValidId(screenplayId) &&
+            isValidId(revisionId) &&
+            isValidFilmRevision(incoming(), projectId) &&
+            incoming().ownerUid == request.auth.uid &&
+            incoming().createdAt == request.time &&
+            isFilmProjectMember(projectId);
+          allow update: if false;
+          allow delete: if isAdmin() && isValidId(projectId) && isValidId(screenplayId) && isValidId(revisionId) && isFilmProjectMember(projectId);
+        }
+      }
+
+      match /characters/{characterId} {
+        allow get: if isVerifiedUser() && isValidId(projectId) && isValidId(characterId) && isFilmProjectMember(projectId);
+        allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+        allow create: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(characterId) &&
+          isValidFilmCharacter(incoming(), projectId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId);
+        allow update: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(characterId) &&
+          isValidFilmCharacter(incoming(), projectId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'role', 'referencePhotoUrl', 'facialTraits',
+            'physicalAppearance', 'clothing', 'personality', 'voiceProfile',
+            'dialogueStyle', 'relationships', 'characterArc', 'sceneHistory', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() && isValidId(projectId) && isValidId(characterId) && isFilmProjectMember(projectId);
+      }
+
+      match /scenes/{sceneId} {
+        allow get: if isVerifiedUser() && isValidId(projectId) && isValidId(sceneId) && isFilmProjectMember(projectId);
+        allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+        allow create: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(sceneId) &&
+          isValidFilmScene(incoming(), projectId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId);
+        allow update: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(sceneId) &&
+          isValidFilmScene(incoming(), projectId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'sceneNumber', 'title', 'location', 'intExt', 'timeOfDay',
+            'characterNames', 'action', 'dialogue', 'cameraPosition', 'cameraMovement',
+            'lensFraming', 'shotType', 'lighting', 'atmosphere', 'soundDesign',
+            'durationSec', 'continuityNotes', 'status', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() && isValidId(projectId) && isValidId(sceneId) && isFilmProjectMember(projectId);
+      }
+
+      match /video_jobs/{jobId} {
+        allow get: if isVerifiedUser() && isValidId(projectId) && isValidId(jobId) && isFilmProjectMember(projectId);
+        allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+        allow create: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(jobId) &&
+          isValidFilmVideoJob(incoming(), projectId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId);
+        allow update: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(jobId) &&
+          isValidFilmVideoJob(incoming(), projectId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'sceneId', 'sceneNumber', 'provider', 'model', 'mode',
+            'prompt', 'continuityPrompt', 'referenceImageUrl', 'durationSec',
+            'aspectRatio', 'resolution', 'status', 'attempts', 'errorMessage',
+            'outputUrl', 'approved', 'estimatedCostUsd', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() && isValidId(projectId) && isValidId(jobId) && isFilmProjectMember(projectId);
+      }
+
+      match /continuity_logs/{logId} {
+        allow get: if isVerifiedUser() && isValidId(projectId) && isValidId(logId) && isFilmProjectMember(projectId);
+        allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+        allow create: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(logId) &&
+          isValidFilmContinuityLog(incoming(), projectId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId);
+        allow update: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(logId) &&
+          isValidFilmContinuityLog(incoming(), projectId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'sceneId', 'sceneNumber', 'characterStates', 'clothing',
+            'location', 'props', 'lighting', 'timeOfDay', 'cameraStyle',
+            'previousEnding', 'characterPositions', 'storyProgression',
+            'instructions', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() && isValidId(projectId) && isValidId(logId) && isFilmProjectMember(projectId);
+      }
+
+      match /timelines/{timelineId} {
+        allow get: if isVerifiedUser() && isValidId(projectId) && isValidId(timelineId) && isFilmProjectMember(projectId);
+        allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+        allow create: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(timelineId) &&
+          isValidFilmTimeline(incoming(), projectId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId);
+        allow update: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(timelineId) &&
+          isValidFilmTimeline(incoming(), projectId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'fps', 'resolution', 'clipsJson', 'audioTracksJson',
+            'titlesJson', 'subtitlesJson', 'totalDurationSec', 'exportStatus',
+            'exportUrl', 'exportError', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() && isValidId(projectId) && isValidId(timelineId) && isFilmProjectMember(projectId);
+      }
+
+      match /audio_assets/{assetId} {
+        allow get: if isVerifiedUser() && isValidId(projectId) && isValidId(assetId) && isFilmProjectMember(projectId);
+        allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+        allow create: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(assetId) &&
+          isValidFilmAudioAsset(incoming(), projectId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId);
+        allow update: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(assetId) &&
+          isValidFilmAudioAsset(incoming(), projectId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'category', 'source', 'url', 'voice', 'transcript',
+            'durationSec', 'volume', 'startTimeSec', 'licenseNote', 'sceneId', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() && isValidId(projectId) && isValidId(assetId) && isFilmProjectMember(projectId);
+      }
+
+      match /director_plans/{planId} {
+        allow get: if isVerifiedUser() && isValidId(projectId) && isValidId(planId) && isFilmProjectMember(projectId);
+        allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+        allow create: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(planId) &&
+          isValidFilmDirectorPlan(incoming(), projectId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId);
+        allow update: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(planId) &&
+          isValidFilmDirectorPlan(incoming(), projectId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'screenplayId', 'summary', 'toneNotes', 'shotsJson',
+            'continuityChecklist', 'estimatedJobs', 'estimatedCostUsd',
+            'status', 'approvalNote', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() && isValidId(projectId) && isValidId(planId) && isFilmProjectMember(projectId);
+      }
+
+      match /flow_clips/{clipId} {
+        allow get: if isVerifiedUser() && isValidId(projectId) && isValidId(clipId) && isFilmProjectMember(projectId);
+        allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+        allow create: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(clipId) &&
+          isValidFilmFlowClip(incoming(), projectId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId);
+        allow update: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(clipId) &&
+          isValidFilmFlowClip(incoming(), projectId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'prompt', 'flowNotes', 'sceneId', 'sceneNumber',
+            'characterIds', 'characterNames', 'status', 'historyLog',
+            'sentToEditor', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() && isValidId(projectId) && isValidId(clipId) && isFilmProjectMember(projectId);
+      }
+
+      match /locations/{locationId} {
+        allow get: if isVerifiedUser() && isValidId(projectId) && isValidId(locationId) && isFilmProjectMember(projectId);
+        allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+        allow create: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(locationId) &&
+          isValidFilmLocation(incoming(), projectId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId);
+        allow update: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(locationId) &&
+          isValidFilmLocation(incoming(), projectId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'intExt', 'timeOfDay', 'description',
+            'lightingNotes', 'atmosphere', 'referenceImageUrl', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() && isValidId(projectId) && isValidId(locationId) && isFilmProjectMember(projectId);
+      }
+
+      match /shots/{shotId} {
+        allow get: if isVerifiedUser() && isValidId(projectId) && isValidId(shotId) && isFilmProjectMember(projectId);
+        allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+        allow create: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(shotId) &&
+          isValidFilmShot(incoming(), projectId) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId);
+        allow update: if isAdmin() &&
+          isValidId(projectId) &&
+          isValidId(shotId) &&
+          isValidFilmShot(incoming(), projectId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          isFilmProjectMember(projectId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'sceneId', 'sceneNumber', 'shotNumber', 'title', 'shotType',
+            'locationId', 'characterNames', 'cameraMovement', 'lensFraming',
+            'prompt', 'durationSec', 'source', 'clipUrl', 'status', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() && isValidId(projectId) && isValidId(shotId) && isFilmProjectMember(projectId);
+      }
+    }
+
+    // ---------------------------------------------------------
+    // Built-in Non-Linear Video Editor Collections
+    // ---------------------------------------------------------
+    function isValidEditorProject(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'fps', 'resolution', 'aspectRatio',
+          'timelineJson', 'durationSec', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'description', 'fps', 'resolution', 'aspectRatio',
+          'timelineJson', 'durationSec', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isStr(data.title, 1, 160) &&
+        isStr(data.description, 0, 1000) &&
+        data.fps in [24, 25, 30, 60] &&
+        data.resolution in ['1280x720', '1920x1080', '3840x2160'] &&
+        data.aspectRatio in ['16:9', '9:16', '1:1'] &&
+        isStr(data.timelineJson, 0, 200000) &&
+        (data.durationSec is int || data.durationSec is float) && data.durationSec >= 0 && data.durationSec <= 86400 &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEditorAsset(data) {
+      return data.keys().hasAll([
+          'name', 'folder', 'kind', 'source', 'url', 'storageUrl',
+          'mimeType', 'durationSec', 'width', 'height', 'sizeBytes',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'folder', 'kind', 'source', 'url', 'storageUrl',
+          'mimeType', 'durationSec', 'width', 'height', 'sizeBytes',
+          'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isStr(data.name, 1, 160) &&
+        isStr(data.folder, 0, 80) &&
+        data.kind in ['video', 'image', 'audio'] &&
+        data.source in ['upload', 'firebase_storage', 'ai_film', 'library'] &&
+        isValidOptionalAssetOrHttpsUrl(data, 'url') &&
+        isValidOptionalAssetOrHttpsUrl(data, 'storageUrl') &&
+        isStr(data.mimeType, 0, 100) &&
+        (data.durationSec is int || data.durationSec is float) && data.durationSec >= 0 && data.durationSec <= 86400 &&
+        data.width is int && data.width >= 0 && data.width <= 16384 &&
+        data.height is int && data.height >= 0 && data.height <= 16384 &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 2147483648 &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEditorRenderJob(data) {
+      return data.keys().hasAll([
+          'projectId', 'projectTitle', 'serverJobId', 'status', 'progress',
+          'stage', 'resolution', 'fps', 'outputUrl', 'storageUrl',
+          'sizeBytes', 'errorMessage', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'projectTitle', 'serverJobId', 'status', 'progress',
+          'stage', 'resolution', 'fps', 'outputUrl', 'storageUrl',
+          'sizeBytes', 'errorMessage', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.projectId) &&
+        isStr(data.projectTitle, 1, 160) &&
+        isStr(data.serverJobId, 0, 128) &&
+        data.status in ['queued', 'rendering', 'completed', 'failed', 'cancelled'] &&
+        data.progress is int && data.progress >= 0 && data.progress <= 100 &&
+        isStr(data.stage, 0, 200) &&
+        data.resolution in ['1280x720', '1920x1080', '3840x2160'] &&
+        data.fps in [24, 25, 30, 60] &&
+        isValidOptionalAssetOrHttpsUrl(data, 'outputUrl') &&
+        isValidOptionalAssetOrHttpsUrl(data, 'storageUrl') &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 2147483648 &&
+        isStr(data.errorMessage, 0, 1200) &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /editor_projects/{projectId} {
+      allow get: if isVerifiedUser() && isValidId(projectId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow create: if isAdmin() &&
+        isValidId(projectId) &&
+        isValidEditorProject(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(projectId) &&
+        isValidEditorProject(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'fps', 'resolution', 'aspectRatio',
+          'timelineJson', 'durationSec', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    match /editor_assets/{assetId} {
+      allow get: if isVerifiedUser() && isValidId(assetId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow create: if isAdmin() &&
+        isValidId(assetId) &&
+        isValidEditorAsset(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(assetId) &&
+        isValidEditorAsset(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'folder', 'storageUrl', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(assetId);
+    }
+
+    match /editor_render_jobs/{jobId} {
+      allow get: if isVerifiedUser() && isValidId(jobId) && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow create: if isAdmin() &&
+        isValidId(jobId) &&
+        isValidEditorRenderJob(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(jobId) &&
+        isValidEditorRenderJob(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().projectId == existing().projectId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'progress', 'stage', 'outputUrl', 'storageUrl',
+          'sizeBytes', 'errorMessage', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(jobId);
     }
   }
 }
